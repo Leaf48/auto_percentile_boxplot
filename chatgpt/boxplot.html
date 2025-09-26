@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Percentiles • Quartiles • Boxplot — Pro</title>
+<style>
+  /* ====== Theme (modern dark) ====== */
+  :root{
+    --bg:#0b1220;            /* deep navy */
+    --panel:#0e1729;         /* card base */
+    --panel-2:#111b2f;
+    --border:#1f2a44;
+    --muted:#8aa0bf;
+    --text:#e6eefb;
+    --accent:#29d3ff;        /* cyan accent */
+    --accent-2:#22c55e;      /* green accent */
+    --danger:#ef4444;
+    --shadow:0 12px 30px rgba(0,0,0,.35);
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; color:var(--text); background:radial-gradient(1200px 600px at 20% -10%,#11203a 0%,transparent 60%),
+                                     radial-gradient(900px 500px at 110% 10%,#0b2a35 0%,transparent 60%),
+                                     var(--bg);
+    font:14px/1.5 ui-sans-serif, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+    letter-spacing:.2px;
+  }
+  /* ====== Top bar ====== */
+  .topbar{
+    position:sticky; top:0; z-index:10;
+    display:flex; align-items:center; gap:18px;
+    padding:12px 16px;
+    background:linear-gradient(180deg, rgba(11,18,32,.9), rgba(11,18,32,.6));
+    border-bottom:1px solid var(--border);
+    backdrop-filter: blur(8px);
+  }
+  .brand{
+    display:flex; align-items:center; gap:10px; font-weight:800;
+    letter-spacing:.3px;
+  }
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 18px var(--accent)}
+  .search{
+    margin-left:auto; display:flex; align-items:center; gap:8px;
+    background:var(--panel); border:1px solid var(--border);
+    padding:8px 10px; border-radius:999px; width:min(520px, 46vw);
+  }
+  .search input{
+    width:100%; border:0; outline:0; background:transparent; color:var(--text);
+    font:inherit;
+  }
+  .btn{
+    background:linear-gradient(180deg, #20b8ff, #1193e2);
+    color:#001e2e; font-weight:800; border:0; padding:10px 14px;
+    border-radius:10px; cursor:pointer; box-shadow:var(--shadow);
+  }
+  /* ====== App layout ====== */
+  .wrap{display:grid; grid-template-columns: 330px 1fr; gap:16px; padding:16px; min-height:calc(100vh - 56px);}
+  @media (max-width:980px){ .wrap{grid-template-columns: 1fr} }
+  .panel{
+    background:linear-gradient(180deg,var(--panel),var(--panel-2));
+    border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow);
+  }
+  .side{display:grid; gap:16px; align-content:start}
+  .card{padding:14px 14px 12px}
+  .card h3{margin:0 0 8px; font-size:13px; color:var(--muted); font-weight:700; letter-spacing:.4px; text-transform:uppercase}
+  .text, textarea, input[type="text"], input[type="number"]{
+    width:100%; background:#0b1322; border:1px solid var(--border);
+    color:var(--text); border-radius:12px; padding:10px 12px; outline:none;
+  }
+  textarea{min-height:140px; resize:vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;}
+  .kv{display:grid; grid-template-columns: 1fr auto; gap:8px 10px; align-items:center}
+  .pill{
+    display:inline-flex; align-items:center; gap:6px;
+    padding:6px 10px; border:1px solid var(--border); border-radius:999px; background:#0c1830;
+    font-variant-numeric:tabular-nums;
+  }
+  .pill b{color:var(--accent)}
+  .row{display:flex; gap:10px; flex-wrap:wrap}
+  .ghost{background:transparent;border:1px solid var(--border);color:var(--text)}
+  .green{background:linear-gradient(180deg,#22e58d,#16a34a); color:#001b0f}
+  .danger{background:linear-gradient(180deg,#ff9aa3,#ef4444); color:#270507}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  table{width:100%; border-collapse:collapse; font-variant-numeric: tabular-nums;}
+  th,td{padding:8px 10px;border-bottom:1px dashed #223453}
+  th{text-align:left;color:var(--muted);font-weight:600}
+  .main{display:grid; gap:16px}
+  .chart{padding:12px}
+  canvas{width:100%;height:300px;border-radius:12px;border:1px solid var(--border);background:linear-gradient(180deg,#0b1322,#0b1220)}
+  .muted{color:var(--muted)}
+  footer{color:var(--muted); font-size:12px; padding:10px 16px 20px}
+</style>
+</head>
+<body>
+  <!-- ====== TOP BAR ====== -->
+  <div class="topbar">
+    <div class="brand"><span class="dot"></span> StatsBox <span class="muted">/ Percentiles • Boxplot</span></div>
+    <div class="search">
+      <span class="muted" style="white-space:nowrap">Paste data or type to search notes…</span>
+      <input id="quick" placeholder="" />
+      <button id="demo" class="btn">Load demo</button>
+    </div>
+  </div>
+
+  <!-- ====== APP ====== -->
+  <div class="wrap">
+    <!-- Sidebar -->
+    <aside class="side">
+      <section class="panel card">
+        <h3>Data Input</h3>
+        <textarea id="data" placeholder="1,2,3,5&#10;Supports commas, spaces, and newlines. Unsorted is OK."></textarea>
+        <div class="row" style="margin-top:10px">
+          <button id="run" class="btn">Compute</button>
+          <button id="clear" class="btn ghost">Clear</button>
+        </div>
+        <p class="muted" style="margin:8px 0 0">Percentile rule: <b>Type-6</b> (L = p/100·(n+1), linear interpolation). Outliers: Tukey fences (Q1±1.5·IQR).</p>
+      </section>
+
+      <section class="panel card">
+        <h3>P-values</h3>
+        <input id="plist" class="text mono" value="10,25,50,75,90" />
+        <p class="muted" style="margin:8px 0 0">0–100, comma-separated. Duplicates ignored.</p>
+        <div class="row" style="margin-top:10px">
+          <button id="addCommon" class="btn ghost">Add common (5,95)</button>
+          <button id="copyRes" class="btn ghost">Copy results</button>
+        </div>
+      </section>
+
+      <section class="panel card">
+        <h3>Snapshot</h3>
+        <div class="kv" id="snapshot">
+          <!-- filled by JS -->
+        </div>
+      </section>
+    </aside>
+
+    <!-- Main -->
+    <main class="main">
+      <section class="panel chart">
+        <h3 style="margin:6px 0 10px">Boxplot</h3>
+        <canvas id="plot" width="1400" height="340"></canvas>
+        <div class="row" style="margin-top:10px">
+          <button id="savePng" class="btn green">Download PNG</button>
+          <span class="muted">Whiskers extend to last non-outlier. Red dots = outliers. Fences are dashed.</span>
+        </div>
+      </section>
+
+      <section class="panel card">
+        <h3>Percentiles</h3>
+        <table id="ptable">
+          <thead><tr><th>P (percent)</th><th>Value</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </section>
+
+      <section class="panel card">
+        <h3>Outliers</h3>
+        <div id="outlist" class="mono">—</div>
+      </section>
+    </main>
+  </div>
+
+  <footer>StatsBox</footer>
+
+<script>
+/* ===== Helpers ===== */
+const $ = (sel) => document.querySelector(sel);
+const fmt = (x) => (Math.round((x + Number.EPSILON)*100)/100).toFixed(2);
+const parseData = (s) =>
+  s.split(/[\s,]+/).map(v=>v.trim()).filter(Boolean).map(Number).filter(Number.isFinite).sort((a,b)=>a-b);
+
+function uniquePercents(s){
+  const vals = s.split(/[\s,]+/).map(v=>v.trim()).filter(Boolean).map(Number)
+    .filter(p => Number.isFinite(p) && p>=0 && p<=100);
+  return [...new Set(vals)].sort((a,b)=>a-b);
+}
+
+/* Type-6 percentile: L = p/100*(n+1); linear interpolation */
+function percentileType6(sorted, p){
+  const n = sorted.length;
+  if(n===0) return NaN;
+  if(p<=0)  return sorted[0];
+  if(p>=100) return sorted[n-1];
+  let L = (p/100)*(n+1);
+  let k = Math.floor(L);
+  let a = L-k;
+  if(k < 1){ k = 1; a = 0; }
+  if(k >= n) return sorted[n-1];
+  const xk = sorted[k-1], xk1 = sorted[k];
+  return xk + a*(xk1 - xk);
+}
+
+function computeStats(sorted, pList){
+  const n = sorted.length;
+  if(!n) return null;
+  const q0 = sorted[0], q4 = sorted[n-1];
+  const q1 = percentileType6(sorted,25);
+  const q2 = percentileType6(sorted,50);
+  const q3 = percentileType6(sorted,75);
+  const iqr = q3 - q1;
+  const lf = q1 - 1.5*iqr, uf = q3 + 1.5*iqr;
+  const outliers = sorted.filter(v => v<lf || v>uf);
+  // whiskers (non-outlier min/max)
+  let minNW=q0, maxNW=q4;
+  for(const v of sorted){ if(v>=lf){ minNW=v; break; } }
+  for(let i=n-1;i>=0;i--){ const v=sorted[i]; if(v<=uf){ maxNW=v; break; } }
+
+  const Ps = pList.map(p => [p, percentileType6(sorted,p)]);
+  return {n,Ps,q0,q1,q2,q3,q4,iqr,lf,uf,outliers,minNW,maxNW,extent:[Math.min(lf,sorted[0]), Math.max(uf,sorted[n-1])]};
+}
+
+/* ===== Rendering ===== */
+function renderSnapshot(stats){
+  const box = $('#snapshot');
+  if(!stats){ box.innerHTML = '<div class="muted">Paste data and press Compute.</div>'; return; }
+  const {n,q0,q1,q2,q3,q4,iqr,lf,uf} = stats;
+  box.innerHTML = `
+    <span class="pill"><b>n</b> ${n}</span>
+    <span class="pill"><b>Min</b> ${fmt(q0)}</span>
+    <span class="pill"><b>Q1</b> ${fmt(q1)}</span>
+    <span class="pill"><b>Median</b> ${fmt(q2)}</span>
+    <span class="pill"><b>Q3</b> ${fmt(q3)}</span>
+    <span class="pill"><b>Max</b> ${fmt(q4)}</span>
+    <span class="pill"><b>IQR</b> ${fmt(iqr)}</span>
+    <span class="pill"><b>LF</b> ${fmt(lf)}</span>
+    <span class="pill"><b>UF</b> ${fmt(uf)}</span>
+  `;
+}
+
+function renderPercentiles(stats){
+  const tb = $('#ptable tbody'); tb.innerHTML='';
+  stats.Ps.forEach(([p,v])=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>P<sub>${String(p).replace(/\.0+$/,'')}</sub></td><td>${fmt(v)}</td>`;
+    tb.appendChild(tr);
+  });
+}
+
+function renderOutliers(stats){
+  const box = $('#outlist');
+  if(!stats.outliers.length){ box.textContent = 'None'; return; }
+  box.innerHTML = stats.outliers.map(v=>fmt(v)).join(', ');
+}
+
+/* Draw boxplot on canvas (horizontal) */
+function drawBoxplot(stats, data){
+  const cvs = $('#plot'), ctx = cvs.getContext('2d');
+  ctx.clearRect(0,0,cvs.width,cvs.height);
+  const {q1,q2,q3,minNW,maxNW,lf,uf,outliers,extent:[minVal,maxVal]} = stats;
+  const pad=54, H=cvs.height, W=cvs.width, Y=Math.round(H/2);
+  const span = (maxVal-minVal)||1;
+  const sx = x => pad + (x-minVal)/span*(W-2*pad);
+
+  // axis
+  ctx.strokeStyle='#284466'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(pad,Y); ctx.lineTo(W-pad, Y); ctx.stroke();
+
+  // whiskers
+  ctx.strokeStyle='#8aa0bf'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.moveTo(sx(minNW),Y); ctx.lineTo(sx(q1),Y);
+  ctx.moveTo(sx(q3),Y); ctx.lineTo(sx(maxNW),Y); ctx.stroke();
+
+  // end caps
+  const cap=26;
+  ctx.beginPath();
+  ctx.moveTo(sx(minNW),Y-cap/2); ctx.lineTo(sx(minNW),Y+cap/2);
+  ctx.moveTo(sx(maxNW),Y-cap/2); ctx.lineTo(sx(maxNW),Y+cap/2);
+  ctx.stroke();
+
+  // box
+  const boxH=54;
+  ctx.fillStyle='rgba(34,197,94,.18)'; // green translucent
+  ctx.strokeStyle='#2dd4bf';
+  ctx.lineWidth=2.2;
+  const x1=sx(q1), x3=sx(q3);
+  ctx.fillRect(x1, Y-boxH/2, x3-x1, boxH);
+  ctx.strokeRect(x1, Y-boxH/2, x3-x1, boxH);
+
+  // median
+  ctx.strokeStyle='#29d3ff'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.moveTo(sx(q2),Y-boxH/2); ctx.lineTo(sx(q2),Y+boxH/2); ctx.stroke();
+
+  // fences (dashed)
+  ctx.setLineDash([6,6]); ctx.strokeStyle='#597aa3';
+  ctx.beginPath(); ctx.moveTo(sx(lf),Y-70); ctx.lineTo(sx(lf),Y+70); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(sx(uf),Y-70); ctx.lineTo(sx(uf),Y+70); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // outliers
+  ctx.fillStyle='#ef4444';
+  outliers.forEach(v=>{
+    ctx.beginPath(); ctx.arc(sx(v), Y, 4, 0, Math.PI*2); ctx.fill();
+  });
+
+  // tick labels (min/max)
+  ctx.fillStyle='#8aa0bf'; ctx.font='12px ui-sans-serif';
+  ctx.textAlign='center';
+  ctx.fillText(fmt(minVal), pad, Y+80);
+  ctx.fillText(fmt(maxVal), W-pad, Y+80);
+}
+
+/* ===== Actions ===== */
+function run(){
+  const data = parseData($('#data').value);
+  if(data.length<2){
+    renderSnapshot(null); $('#ptable tbody').innerHTML=''; $('#outlist').textContent='—';
+    const ctx=$('#plot').getContext('2d'); ctx.clearRect(0,0,$('#plot').width,$('#plot').height);
+    return;
+  }
+  const plist = uniquePercents($('#plist').value || '10,25,50,75,90');
+  const stats = computeStats(data, plist);
+  renderSnapshot(stats);
+  renderPercentiles(stats);
+  renderOutliers(stats);
+  drawBoxplot(stats, data);
+  window.__lastStats = stats;
+}
+
+/* ===== Wiring ===== */
+$('#run').addEventListener('click', run);
+$('#clear').addEventListener('click', ()=>{$('#data').value=''; run();});
+$('#addCommon').addEventListener('click', ()=>{
+  const had = uniquePercents($('#plist').value).concat([5,95]);
+  $('#plist').value = [...new Set(had)].sort((a,b)=>a-b).join(',');
+});
+$('#copyRes').addEventListener('click', ()=>{
+  const s = window.__lastStats;
+  if(!s){ return; }
+  const lines = [
+    `n,${s.n}`,
+    `Q0(min),${fmt(s.q0)}`,
+    `Q1,${fmt(s.q1)}`,
+    `Q2(median),${fmt(s.q2)}`,
+    `Q3,${fmt(s.q3)}`,
+    `Q4(max),${fmt(s.q4)}`,
+    `IQR,${fmt(s.iqr)}`,
+    `LowerFence,${fmt(s.lf)}`,
+    `UpperFence,${fmt(s.uf)}`,
+    `Outliers,${s.outliers.map(fmt).join(' ')}`
+  ];
+  s.Ps.forEach(([p,v])=>lines.push(`P${p},${fmt(v)}`));
+  navigator.clipboard.writeText(lines.join('\n'));
+});
+
+$('#savePng').addEventListener('click', ()=>{
+  const a=document.createElement('a');
+  a.download='boxplot.png';
+  a.href=$('#plot').toDataURL('image/png');
+  a.click();
+});
+
+$('#demo').addEventListener('click', ()=>{
+  $('#data').value = [
+    '42,55,38,47,60,61,58,49,53,68,72,44,51,57,63,66,70,34,46,59,',
+    '62,54,48,50,52,56,45,64'
+  ].join('\n');
+  $('#plist').value='10,25,50,75,90';
+  run();
+});
+
+/* optional: compute as user types in quick box to fill data */
+$('#quick').addEventListener('input', (e)=>{
+  const v = e.target.value.trim();
+  if(!v) return;
+  $('#data').value = v;
+});
+/* autorun empty state */
+run();
+</script>
+</body>
+</html>
